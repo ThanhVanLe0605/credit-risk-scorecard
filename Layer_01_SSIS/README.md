@@ -1,10 +1,10 @@
 
-# Building a Raw Data Ingestion Pipeline (EL/ETL) for a Credit Risk Scorecard Project Using SSIS and SQL Server
+# Layer 01: Raw Data Ingestion Pipeline (ELT) Using SSIS and SQL Server
 
 ## Table of Contents
 - [1. Phase Objectives](#1-phase-objectives)
 - [2. Database Design Decisions (SQL Server)](#2-database-design-decisions-sql-server)
-  - [2.1. Dual-Schema Architecture (`stg` and `dwh`)](#21-dual-schema-architecture-stg-and-dwh)
+  - [2.1. Three-Layer Schema Architecture (`stg`, `core`, and `dwh`)](#21-three-layer-schema-architecture-stg-core-and-dwh)
   - [2.2. Flexible Staging Table Strategy (`stg.raw_lending_club`)](#22-flexible-staging-table-strategy-stgraw_lending_club)
   - [2.3. Excluding Non-Analytical Columns (`url`, `desc`)](#23-excluding-non-analytical-columns-url-desc)
   - [2.4. Adding Audit Columns for Data Lineage](#24-adding-audit-columns-for-data-lineage)
@@ -29,8 +29,13 @@ This phase focuses on safely, accurately, and traceably ingesting raw Lending Cl
 
 ## 2. Database Design Decisions (SQL Server)
 
-### 2.1. Dual-Schema Architecture (`stg` and `dwh`)
-In the `credit_risk_dwh` database, I separate the `stg` schema (for raw, temporary data) from the `dwh` schema (for clean data used in analytics and modeling). This approach isolates ingestion errors and prevents them from impacting analytics-ready data.
+### 2.1. Three-Layer Schema Architecture (`stg`, `core`, and `dwh`)
+In the `credit_risk_dwh` database, data is organized into three isolated schemas reflecting the end-to-end data lifecycle:
+* **`stg` (Staging Layer):** Stores raw, temporary landing data ingested directly from source CSV files with minimal constraints.
+* **`core` (Core / Normalized Layer):** Stores cleaned, validated, and normalized relational tables (5 tables with 1:1 foreign key integrity) populated in **Layer 02**.
+* **`dwh` (Data Warehouse / Analytics Layer):** Stores analytics-ready structures (fact/dimension tables or marts) optimized for BI reporting and credit risk scorecard modeling.
+
+This separation isolates raw ingestion issues in `stg` and ensures downstream `core` and `dwh` layers remain reliable.
 
 ### 2.2. Flexible Staging Table Strategy (`stg.raw_lending_club`)
 The staging table is designed as a single table with no primary keys, foreign keys, or `CHECK` constraints. All columns use the `VARCHAR` data type grouped by width (`50`, `255`, `1000`, `MAX`) while retaining the original column names from the CSV file.
